@@ -19,6 +19,8 @@ for (const id of ['login-form', 'register-form']) {
     } catch (error) {
       errorBox.textContent = error instanceof ApiError && error.status === 401
         ? 'Неправильний логін або пароль.'
+        : error instanceof ApiError && error.status === 403
+          ? 'Обліковий запис відрахованого студента недоступний.'
         : error instanceof ApiError && error.status === 409
           ? 'Цей логін уже зайнятий.'
           : 'Перевірте дані або спробуйте пізніше.';

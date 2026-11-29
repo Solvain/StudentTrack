@@ -2,14 +2,14 @@ from typing import Annotated
 
 from jwt.exceptions import InvalidTokenError
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from app.services.security import decode_student_id
+from app.services.security import decode_admin_id, decode_student_id
 
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.crud import resources
 from app.db import get_session
-from app.models import Grade, Semester, Student, Subject
+from app.models import Administrator, Grade, Semester, Student, Subject
 
 
 DatabaseSession = Annotated[Session, Depends(get_session)]
@@ -32,9 +32,31 @@ def get_current_student(
     student = session.get(Student, student_id)
     if student is None or student.password_hash is None:
         raise error
+    if student.status == "expelled":
+        raise HTTPException(403, "Student is expelled")
     return student
 
 
+def get_current_admin(
+    session: DatabaseSession,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> Administrator:
+    error = HTTPException(
+        401, "Administrator login required", headers={"WWW-Authenticate": "Bearer"}
+    )
+    if credentials is None:
+        raise error
+    try:
+        admin_id = decode_admin_id(credentials.credentials)
+    except (InvalidTokenError, ValueError, TypeError) as exc:
+        raise error from exc
+    administrator = session.get(Administrator, admin_id)
+    if administrator is None:
+        raise error
+    return administrator
+
+
+CurrentAdmin = Annotated[Administrator, Depends(get_current_admin)]
 CurrentStudent = Annotated[Student, Depends(get_current_student)]
 
 

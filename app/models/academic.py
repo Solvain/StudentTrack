@@ -21,15 +21,29 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention={"pk": "pk_%(table_name)s"})
 
 
+class Administrator(Base):
+    __tablename__ = "administrators"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_administrators_singleton"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    username: Mapped[str] = mapped_column(String(50))
+    password_hash: Mapped[str] = mapped_column(String(255))
+
+
 class Student(Base):
     __tablename__ = "students"
     __table_args__ = (
         UniqueConstraint("username", name="uq_students_username"),
+        CheckConstraint(
+            "status IN ('active', 'academic_leave', 'expelled')", name="ck_students_status"
+        ),
         CheckConstraint("(username IS NULL) = (password_hash IS NULL)", name="ck_students_credentials_pair"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     display_name: Mapped[str] = mapped_column(String(120))
+    surname: Mapped[str | None] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(16), server_default="active")
     username: Mapped[str | None] = mapped_column(String(50))
     password_hash: Mapped[str | None] = mapped_column(String(255))
 

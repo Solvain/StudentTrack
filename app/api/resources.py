@@ -103,6 +103,12 @@ def update_student(payload: StudentWrite, session: DatabaseSession, student: Cur
 
 @router.delete("/students/me", status_code=status.HTTP_204_NO_CONTENT)
 def delete_student(session: DatabaseSession, student: CurrentStudent) -> Response:
+    # Recheck under a lock in case an administrator just changed the status.
+    student = session.get(Student, student.id, populate_existing=True, with_for_update=True)
+    if student is None:
+        raise HTTPException(404, "Student profile not found")
+    if student.status == "expelled":
+        raise HTTPException(403, "Student is expelled")
     session.delete(student)
     _commit(session)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

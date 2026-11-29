@@ -6,9 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies import DatabaseSession
-from app.models import Student
+from app.models import Administrator, Student
 from app.schemas.auth import AccountRead, LoginRequest, RegisterRequest, TokenResponse
-from app.services.security import create_access_token, hash_password, verify_password
+from app.services.security import create_access_token, create_admin_token, hash_password, verify_password
 
 
 class AuthRoute(APIRoute):
@@ -55,5 +55,17 @@ def login(payload: LoginRequest, session: DatabaseSession, response: Response):
     valid = verify_password(payload.password, (student.password_hash if student else None) or _DUMMY_HASH)
     if student is None or not student.password_hash or not valid:
         raise HTTPException(401, "Invalid username or password", headers={"WWW-Authenticate": "Bearer"})
+    if student.status == "expelled":
+        raise HTTPException(403, "Student is expelled")
     response.headers["Cache-Control"] = "no-store"
     return TokenResponse(access_token=create_access_token(student.id))
+
+
+@router.post("/admin-login", response_model=TokenResponse)
+def admin_login(payload: LoginRequest, session: DatabaseSession, response: Response):
+    admin = session.scalar(select(Administrator).where(Administrator.username == payload.username))
+    valid = verify_password(payload.password, admin.password_hash if admin else _DUMMY_HASH)
+    if admin is None or not valid:
+        raise HTTPException(401, "Invalid username or password", headers={"WWW-Authenticate": "Bearer"})
+    response.headers["Cache-Control"] = "no-store"
+    return TokenResponse(access_token=create_admin_token(admin.id))

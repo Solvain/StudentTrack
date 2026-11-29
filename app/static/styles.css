@@ -728,3 +728,15 @@ input:not([type="checkbox"]):focus, select:focus { border-color: #659267; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .01ms !important; }
 }
+
+/* Administrator roster, separate from the student dashboard. */
+.adm-shell { width: min(calc(100% - 2rem), 58rem); margin: 2rem auto; }
+.adm-shell > section { margin-block: 1.25rem; }
+.adm-shell #admin-login { max-width: 28rem; }
+.adm-form { display: grid; gap: 0.85rem; }
+.adm-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem; }
+.adm-row :is(h2, h3) { margin: 0; }
+.adm-card > header { margin-bottom: 0.7rem; }
+.adm-student-name, .adm-student-login { overflow-wrap: anywhere; }
+.adm-fields { display: grid; gap: 0.7rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.adm-form :is(input, select) { min-width: 0; width: 100%; }
