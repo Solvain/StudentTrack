@@ -39,7 +39,6 @@ PathId = Annotated[int, Path(gt=0, le=MAX_RESOURCE_ID)]
 QueryId = Annotated[int, Query(gt=0, le=MAX_RESOURCE_ID)]
 
 _CONSTRAINT_ERRORS = {
-    "uq_students_local_slot": (status.HTTP_409_CONFLICT, "Local student profile already exists"),
     "fk_semesters_student": (status.HTTP_404_NOT_FOUND, "Student profile not found"),
     "fk_subjects_semester": (status.HTTP_404_NOT_FOUND, "Semester not found"),
     "fk_grades_subject_semester": (status.HTTP_404_NOT_FOUND, "Subject not found"),
@@ -90,14 +89,6 @@ def _require_scholarship_settings(session: Session, semester_id: int) -> Scholar
     return settings
 
 
-@router.post("/students", response_model=StudentRead, status_code=status.HTTP_201_CREATED)
-def create_student(payload: StudentWrite, session: DatabaseSession) -> Student:
-    student = Student(display_name=payload.display_name, local_slot=1)
-    session.add(student)
-    _commit(session)
-    return student
-
-
 @router.get("/students/me", response_model=StudentRead)
 def get_student(student: CurrentStudent) -> Student:
     return student
@@ -112,6 +103,12 @@ def update_student(payload: StudentWrite, session: DatabaseSession, student: Cur
 
 @router.delete("/students/me", status_code=status.HTTP_204_NO_CONTENT)
 def delete_student(session: DatabaseSession, student: CurrentStudent) -> Response:
+    # Recheck under a lock in case an administrator just changed the status.
+    student = session.get(Student, student.id, populate_existing=True, with_for_update=True)
+    if student is None:
+        raise HTTPException(404, "Student profile not found")
+    if student.status == "expelled":
+        raise HTTPException(403, "Student is expelled")
     session.delete(student)
     _commit(session)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

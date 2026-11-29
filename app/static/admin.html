@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudentTrack · Адміністрування</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/admin.mjs"></script>
+</head>
+<body>
+<main class="adm-shell">
+  <p class="eyebrow">StudentTrack</p>
+  <h1>Кабінет адміністратора</h1>
+  <a href="/login">Перейти до входу студента</a>
+  <section id="admin-login" class="panel" aria-labelledby="admin-login-heading">
+    <h2 id="admin-login-heading">Вхід</h2>
+    <form id="admin-login-form" method="post" class="adm-form">
+      <label class="form-field">Логін
+        <input name="username" required minlength="3" maxlength="50" autocomplete="username">
+      </label>
+      <label class="form-field">Пароль
+        <input name="password" type="password" required maxlength="128" autocomplete="current-password">
+      </label>
+      <button class="button button-primary" type="submit">Увійти</button>
+    </form>
+  </section>
+  <p id="admin-message" role="status" aria-live="polite"></p>
+  <section id="admin-roster" hidden aria-labelledby="admin-roster-heading">
+    <header class="adm-row">
+      <h2 id="admin-roster-heading">Студенти <span id="admin-count"></span></h2>
+      <button id="admin-logout" class="button button-secondary" type="button">Вийти</button>
+    </header>
+    <p>Зміна статусу не видаляє дані. Видалити можна лише відрахованого студента.</p>
+    <div id="admin-students" class="adm-form"></div>
+  </section>
+</main>
+<template id="student-card">
+  <article class="panel adm-card">
+    <header class="adm-row">
+      <h3 class="adm-student-name"></h3>
+      <span class="adm-student-login"></span>
+    </header>
+    <form method="post" class="adm-form">
+      <div class="adm-fields">
+        <label class="form-field">Ім’я для відображення
+          <input name="display_name" required maxlength="120">
+        </label>
+        <label class="form-field">Прізвище
+          <input name="surname" maxlength="120" autocomplete="off">
+        </label>
+        <label class="form-field">Статус
+          <select name="status">
+            <option value="active">Навчається</option>
+            <option value="academic_leave">Академічна відпустка</option>
+            <option value="expelled">Відраховано</option>
+          </select>
+        </label>
+      </div>
+      <div class="adm-row">
+        <button class="button button-primary" type="submit">Зберегти</button>
+        <button class="button button-danger adm-delete" type="button" disabled>Видалити</button>
+      </div>
+    </form>
+  </article>
+</template>
+</body>
+</html>
