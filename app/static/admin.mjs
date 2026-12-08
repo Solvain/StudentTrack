@@ -1,3 +1,5 @@
+import { rosterGroups, shownStudents } from './admin-roster.mjs';
+
 const tokenKey = 'studenttrack.adminToken';
 const loginPanel = document.querySelector('#admin-login');
 const loginForm = document.querySelector('#admin-login-form');
@@ -5,6 +7,10 @@ const roster = document.querySelector('#admin-roster');
 const list = document.querySelector('#admin-students');
 const message = document.querySelector('#admin-message');
 const count = document.querySelector('#admin-count');
+const groupFilter = document.querySelector('#admin-group-filter');
+const surnameOrder = document.querySelector('#admin-surname-order');
+const empty = document.querySelector('#admin-empty');
+const rows = new Map();
 
 class AdminError extends Error {
   constructor(status) {
@@ -32,7 +38,10 @@ function showMessage(text, error = false) {
 
 function showLogin(text = '', error = false) {
   sessionStorage.removeItem(tokenKey);
+  rows.clear();
   list.replaceChildren();
+  groupFilter.value = '';
+  surnameOrder.value = 'asc';
   roster.hidden = true;
   loginPanel.hidden = false;
   showMessage(text, error);
@@ -46,34 +55,50 @@ function reportError(error) {
   } else if (error.status === 404) {
     showMessage('Запис не знайдено. Оновіть сторінку.', true);
   } else if (error.status === 422) {
-    showMessage('Перевірте ім’я, прізвище та статус.', true);
+    showMessage('Перевірте ім’я, прізвище, групу та статус.', true);
   } else {
     showMessage('Не вдалося виконати дію. Спробуйте ще раз.', true);
   }
 }
 
-function refreshCount() {
-  count.textContent = `(${list.children.length})`;
-  if (!list.children.length) {
-    const empty = document.createElement('p');
-    empty.textContent = 'Поки немає студентів.';
-    list.append(empty);
+function renderRoster({ refreshGroups = false } = {}) {
+  const students = [...rows.values()].map(({ student }) => student);
+  if (refreshGroups) {
+    const selection = groupFilter.value;
+    const groups = rosterGroups(students);
+    groupFilter.replaceChildren(
+      new Option('Усі групи', ''),
+      new Option('Без групи', 'ungrouped'),
+      ...groups.map((group) => new Option(group, 'group:' + group)),
+    );
+    groupFilter.value = [...groupFilter.options].some(({ value }) => value === selection)
+      ? selection : '';
   }
+  const visible = shownStudents(students, groupFilter.value, surnameOrder.value);
+  list.replaceChildren(...visible.map(({ id }) => rows.get(id).element));
+  count.textContent = `(${visible.length} із ${students.length})`;
+  empty.hidden = visible.length > 0;
+  empty.textContent = students.length ? 'За цим фільтром студентів немає.' : 'Поки немає студентів.';
 }
 
-function studentCard(student) {
-  const card = document.querySelector('#student-card').content.firstElementChild.cloneNode(true);
-  const form = card.querySelector('form');
+function studentRow(student) {
+  const element = document.querySelector('#student-row').content.firstElementChild.cloneNode(true);
+  const form = element.querySelector('form');
+  form.id = `admin-student-form-${student.id}`;
   const saveButton = form.querySelector('[type="submit"]');
-  const deleteButton = card.querySelector('.adm-delete');
-  const fields = getFields(form);
+  const deleteButton = element.querySelector('.adm-delete');
+  const fields = Object.fromEntries([...element.querySelectorAll('input, select')].map((field) => {
+    field.setAttribute('form', form.id);
+    return [field.name, field];
+  }));
+  const entry = { student, element };
   let busy = false;
 
   function sync() {
-    card.querySelector('.adm-student-name').textContent = student.display_name;
-    card.querySelector('.adm-student-login').textContent = student.username ?? 'Логін не налаштовано';
+    element.querySelector('.adm-student-login').textContent = student.username ?? 'Логін не налаштовано';
     fields.display_name.value = student.display_name;
     fields.surname.value = student.surname ?? '';
+    fields.group_name.value = student.group_name ?? '';
     fields.status.value = student.status;
     updateControls();
   }
@@ -89,15 +114,19 @@ function studentCard(student) {
     if (busy) return;
     const data = Object.fromEntries(new FormData(form));
     data.surname = data.surname.trim() || null;
+    data.group_name = data.group_name.trim() || null;
     busy = true;
     updateControls();
     showMessage('');
     try {
-      student = await api(`/admin/students/${student.id}`, { method: 'PATCH', data });
+      const updated = await api(`/admin/students/${student.id}`, { method: 'PATCH', data });
+      if (rows.get(student.id) !== entry) return;
+      student = entry.student = updated;
       sync();
+      renderRoster({ refreshGroups: true });
       showMessage('Зміни збережено.');
     } catch (error) {
-      reportError(error);
+      if (rows.get(student.id) === entry) reportError(error);
     } finally {
       busy = false;
       updateControls();
@@ -112,11 +141,12 @@ function studentCard(student) {
     showMessage('');
     try {
       await api(`/admin/students/${student.id}`, { method: 'DELETE' });
-      card.remove();
-      refreshCount();
+      if (rows.get(student.id) !== entry) return;
+      rows.delete(student.id);
+      renderRoster({ refreshGroups: true });
       showMessage('Студента видалено.');
     } catch (error) {
-      reportError(error);
+      if (rows.get(student.id) === entry) reportError(error);
     } finally {
       busy = false;
       updateControls();
@@ -124,19 +154,14 @@ function studentCard(student) {
   });
 
   sync();
-  return card;
-}
-
-function getFields(form) {
-  return Object.fromEntries(
-    ['display_name', 'surname', 'status'].map((name) => [name, form.elements.namedItem(name)]),
-  );
+  return entry;
 }
 
 async function loadRoster() {
   const students = await api('/admin/students');
-  list.replaceChildren(...students.map(studentCard));
-  refreshCount();
+  rows.clear();
+  for (const student of students) rows.set(student.id, studentRow(student));
+  renderRoster({ refreshGroups: true });
   loginPanel.hidden = true;
   roster.hidden = false;
 }
@@ -160,6 +185,9 @@ loginForm.addEventListener('submit', async (event) => {
     button.disabled = false;
   }
 });
+
+groupFilter.addEventListener('change', () => renderRoster());
+surnameOrder.addEventListener('change', () => renderRoster());
 
 document.querySelector('#admin-logout').addEventListener('click', () => showLogin());
 

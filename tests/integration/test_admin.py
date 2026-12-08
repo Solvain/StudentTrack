@@ -50,8 +50,18 @@ def test_administrator_manages_four_students_without_mixing_permissions(
 
     roster = client.get("/api/admin/students", headers=admin_headers).json()
     assert [student["id"] for student in roster] == [student_id for student_id, _ in students]
-    assert all(set(student) == {"id", "username", "display_name", "surname", "status"} for student in roster)
+    assert all(set(student) == {"id", "username", "display_name", "surname", "group_name", "status"} for student in roster)
     assert all(student["status"] == "active" for student in roster)
+    assert all(student["group_name"] is None for student in roster)
+
+    group_path = f"/api/admin/students/{second_id}"
+    for invalid_group in ("  ", "П" * 41):
+        assert client.patch(group_path, headers=admin_headers, json={"group_name": invalid_group}).status_code == 422
+    assigned = client.patch(group_path, headers=admin_headers, json={"group_name": "  ІПЗ-25  "})
+    assert assigned.status_code == 200
+    assert assigned.json()["group_name"] == "ІПЗ-25"
+    assert client.patch(group_path, headers=admin_headers, json={"group_name": None}).json()["group_name"] is None
+
     assert client.delete(f"/api/admin/students/{first_id}", headers=admin_headers).status_code == 409
     patch_url = f"/api/admin/students/{first_id}"
     for body in ({}, {"status": "unknown"}, {"status": None}, {"surname": " "}, {"role": "admin"}):
@@ -70,10 +80,14 @@ def test_administrator_manages_four_students_without_mixing_permissions(
     assert client.get("/api/semesters", headers=second_headers).json() == []
 
     leave = client.patch(patch_url, headers=admin_headers, json={
-        "surname": "Коваленко", "status": "academic_leave",
+        "surname": "Коваленко", "status": "academic_leave", "group_name": "П-24",
     })
     assert leave.status_code == 200, leave.text
     assert leave.json()["surname"] == "Коваленко"
+    assert leave.json()["group_name"] == "П-24"
+    saved_roster = client.get("/api/admin/students", headers=admin_headers).json()
+    assert {student["id"]: student["group_name"] for student in saved_roster}[first_id] == "П-24"
+    assert "group_name" not in client.get("/api/students/me", headers=first_headers).json()
     assert leave.json()["status"] == "academic_leave"
     assert client.get("/api/semesters", headers=first_headers).json()[0]["id"] == semester["id"]
     assert client.delete(patch_url, headers=admin_headers).status_code == 409

@@ -31,37 +31,59 @@
       <button id="admin-logout" class="button button-secondary" type="button">Вийти</button>
     </header>
     <p>Зміна статусу не видаляє дані. Видалити можна лише відрахованого студента.</p>
-    <div id="admin-students" class="adm-form"></div>
+    <div class="adm-filters">
+      <label class="form-field">Група
+        <select id="admin-group-filter">
+          <option value="">Усі групи</option>
+          <option value="ungrouped">Без групи</option>
+        </select>
+      </label>
+      <label class="form-field">Сортування за прізвищем
+        <select id="admin-surname-order">
+          <option value="asc">А → Я</option>
+          <option value="desc">Я → А</option>
+        </select>
+      </label>
+    </div>
+    <div class="adm-table-wrap" role="region" aria-label="Таблиця студентів" tabindex="0">
+      <table class="adm-table">
+        <thead>
+          <tr>
+            <th scope="col">Прізвище</th>
+            <th scope="col">Ім’я та логін</th>
+            <th scope="col">Група</th>
+            <th scope="col">Статус</th>
+            <th scope="col">Дії</th>
+          </tr>
+        </thead>
+        <tbody id="admin-students"></tbody>
+      </table>
+    </div>
+    <p id="admin-empty" role="status" hidden></p>
   </section>
 </main>
-<template id="student-card">
-  <article class="panel adm-card">
-    <header class="adm-row">
-      <h3 class="adm-student-name"></h3>
-      <span class="adm-student-login"></span>
-    </header>
-    <form method="post" class="adm-form">
-      <div class="adm-fields">
-        <label class="form-field">Ім’я для відображення
-          <input name="display_name" required maxlength="120">
-        </label>
-        <label class="form-field">Прізвище
-          <input name="surname" maxlength="120" autocomplete="off">
-        </label>
-        <label class="form-field">Статус
-          <select name="status">
-            <option value="active">Навчається</option>
-            <option value="academic_leave">Академічна відпустка</option>
-            <option value="expelled">Відраховано</option>
-          </select>
-        </label>
-      </div>
-      <div class="adm-row">
+<template id="student-row">
+  <tr>
+    <td><input name="surname" aria-label="Прізвище" maxlength="120" autocomplete="off"></td>
+    <td>
+      <input name="display_name" aria-label="Ім’я для відображення" required maxlength="120">
+      <small class="adm-student-login"></small>
+    </td>
+    <td><input name="group_name" aria-label="Група" maxlength="40" placeholder="Напр. П-24"></td>
+    <td>
+      <select name="status" aria-label="Статус">
+        <option value="active">Навчається</option>
+        <option value="academic_leave">Академічна відпустка</option>
+        <option value="expelled">Відраховано</option>
+      </select>
+    </td>
+    <td>
+      <form method="post" class="adm-actions">
         <button class="button button-primary" type="submit">Зберегти</button>
         <button class="button button-danger adm-delete" type="button" disabled>Видалити</button>
-      </div>
-    </form>
-  </article>
+      </form>
+    </td>
+  </tr>
 </template>
 </body>
 </html>
