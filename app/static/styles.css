@@ -732,7 +732,6 @@ input:not([type="checkbox"]):focus, select:focus { border-color: #659267; }
 /* Administrator roster, separate from the student dashboard. */
 .adm-shell { width: min(calc(100% - 2rem), 70rem); margin: 2rem auto; }
 .adm-shell > section { margin-block: 1.25rem; }
-.adm-shell #admin-login { max-width: 28rem; }
 .adm-form { display: grid; gap: 0.85rem; }
 .adm-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem; }
 .adm-row h2 { margin: 0; }

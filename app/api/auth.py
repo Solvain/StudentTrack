@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies import DatabaseSession
 from app.models import Administrator, Student
-from app.schemas.auth import AccountRead, LoginRequest, RegisterRequest, TokenResponse
+from app.schemas.auth import AccountRead, LoginRequest, LoginResponse, RegisterRequest, TokenResponse
 from app.services.security import create_access_token, create_admin_token, hash_password, verify_password
 
 
@@ -49,19 +49,31 @@ def register(payload: RegisterRequest, session: DatabaseSession):
     return student
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=LoginResponse)
 def login(payload: LoginRequest, session: DatabaseSession, response: Response):
     student = session.scalar(select(Student).where(Student.username == payload.username))
-    valid = verify_password(payload.password, (student.password_hash if student else None) or _DUMMY_HASH)
-    if student is None or not student.password_hash or not valid:
-        raise HTTPException(401, "Invalid username or password", headers={"WWW-Authenticate": "Bearer"})
-    if student.status == "expelled":
-        raise HTTPException(403, "Student is expelled")
-    response.headers["Cache-Control"] = "no-store"
-    return TokenResponse(access_token=create_access_token(student.id))
+    admin = session.scalar(select(Administrator).where(Administrator.username == payload.username))
+    student_hash = student.password_hash if student else None
+    student_verified = verify_password(payload.password, student_hash or _DUMMY_HASH)
+    admin_verified = verify_password(payload.password, admin.password_hash if admin else _DUMMY_HASH)
+    student_matches = student is not None and student_hash is not None and student_verified
+    admin_matches = admin is not None and admin_verified
+
+    # Legacy accounts can share a username. Never guess a role when both match.
+    if student_matches and admin_matches:
+        raise HTTPException(409, "Ambiguous account credentials")
+    if admin_matches:
+        response.headers["Cache-Control"] = "no-store"
+        return LoginResponse(access_token=create_admin_token(admin.id), role="admin")
+    if student_matches:
+        if student.status == "expelled":
+            raise HTTPException(403, "Student is expelled")
+        response.headers["Cache-Control"] = "no-store"
+        return LoginResponse(access_token=create_access_token(student.id), role="student")
+    raise HTTPException(401, "Invalid username or password", headers={"WWW-Authenticate": "Bearer"})
 
 
-@router.post("/admin-login", response_model=TokenResponse)
+@router.post("/admin-login", response_model=TokenResponse, deprecated=True)
 def admin_login(payload: LoginRequest, session: DatabaseSession, response: Response):
     admin = session.scalar(select(Administrator).where(Administrator.username == payload.username))
     valid = verify_password(payload.password, admin.password_hash if admin else _DUMMY_HASH)

@@ -86,3 +86,44 @@ def test_auth_validation_returns_only_public_error_fields(client):
         errors = response.json()["detail"]
         assert errors
         assert all(set(error) == {"loc", "msg", "type"} for error in errors)
+
+
+def test_unified_login_credentials_choose_role_without_guest_input(client, session):
+    from app.models import Administrator
+    from app.services.security import hash_password
+
+    username = "shared-name"
+    student_password = "test-student-password"
+    admin_password = "test-administrator-password"
+    session.add(Administrator(id=1, username=username, password_hash=hash_password(admin_password)))
+    session.commit()
+
+    assert client.post("/api/auth/register", json={
+        "username": username, "password": student_password, "display_name": "Student",
+    }).status_code == 201
+
+    def sign_in(password, **extra):
+        return client.post("/api/auth/login", json={"username": username, "password": password, **extra})
+
+    student = sign_in(student_password)
+    assert student.status_code == 200
+    assert student.headers["Cache-Control"] == "no-store"
+    assert student.json()["role"] == "student"
+    student_headers = {"Authorization": f"Bearer {student.json()['access_token']}"}
+    assert client.get("/api/students/me", headers=student_headers).status_code == 200
+    assert client.get("/api/admin/students", headers=student_headers).status_code == 401
+
+    admin = sign_in(admin_password)
+    assert admin.status_code == 200
+    assert admin.json()["role"] == "admin"
+    admin_headers = {"Authorization": f"Bearer {admin.json()['access_token']}"}
+    assert client.get("/api/admin/students", headers=admin_headers).status_code == 200
+    assert client.get("/api/students/me", headers=admin_headers).status_code == 401
+    assert sign_in("wrong-password").status_code == 401
+    assert sign_in(student_password, role="admin").status_code == 422
+
+    session.get(Administrator, 1).password_hash = hash_password(student_password)
+    session.commit()
+    ambiguous = sign_in(student_password)
+    assert ambiguous.status_code == 409
+    assert "access_token" not in ambiguous.json()

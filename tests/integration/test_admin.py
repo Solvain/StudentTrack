@@ -36,15 +36,15 @@ def test_administrator_manages_four_students_without_mixing_permissions(
     assert client.post("/api/auth/admin-login", json={
         "username": "student-1", "password": "test-password-123",
     }).status_code == 401
-    assert client.post("/api/auth/login", json={
-        "username": "administrator", "password": "local-test-admin-password",
-    }).status_code == 401
-
-    login = client.post("/api/auth/admin-login", json={
+    login = client.post("/api/auth/login", json={
         "username": "administrator", "password": "local-test-admin-password",
     })
     assert login.status_code == 200, login.text
     assert login.headers["Cache-Control"] == "no-store"
+    assert login.json()["role"] == "admin"
+    assert client.post("/api/auth/admin-login", json={
+        "username": "administrator", "password": "local-test-admin-password",
+    }).status_code == 200
     admin_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
     assert client.get("/api/students/me", headers=admin_headers).status_code == 401
 

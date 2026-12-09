@@ -1,8 +1,6 @@
 import { rosterGroups, shownStudents } from './admin-roster.mjs';
+import { ADMIN_TOKEN_KEY } from './api.mjs';
 
-const tokenKey = 'studenttrack.adminToken';
-const loginPanel = document.querySelector('#admin-login');
-const loginForm = document.querySelector('#admin-login-form');
 const roster = document.querySelector('#admin-roster');
 const list = document.querySelector('#admin-students');
 const message = document.querySelector('#admin-message');
@@ -19,10 +17,10 @@ class AdminError extends Error {
   }
 }
 
-async function api(path, { method = 'GET', data, authenticate = true } = {}) {
+async function api(path, { method = 'GET', data } = {}) {
   const headers = { Accept: 'application/json' };
-  const token = sessionStorage.getItem(tokenKey);
-  if (authenticate && token) headers.Authorization = `Bearer ${token}`;
+  const token = sessionStorage.getItem(ADMIN_TOKEN_KEY);
+  if (token) headers.Authorization = `Bearer ${token}`;
   if (data !== undefined) headers['Content-Type'] = 'application/json';
   const response = await fetch(`/api${path}`, {
     method, headers, body: data === undefined ? undefined : JSON.stringify(data),
@@ -36,20 +34,17 @@ function showMessage(text, error = false) {
   message.classList.toggle('form-error', error);
 }
 
-function showLogin(text = '', error = false) {
-  sessionStorage.removeItem(tokenKey);
+function goToLogin() {
+  sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+  roster.hidden = true;
   rows.clear();
   list.replaceChildren();
-  groupFilter.value = '';
-  surnameOrder.value = 'asc';
-  roster.hidden = true;
-  loginPanel.hidden = false;
-  showMessage(text, error);
+  window.location.replace('/login');
 }
 
 function reportError(error) {
   if (error.status === 401) {
-    showLogin('Сеанс завершився. Увійдіть ще раз.', true);
+    goToLogin();
   } else if (error.status === 409) {
     showMessage('Видалити можна лише відрахованого студента.', true);
   } else if (error.status === 404) {
@@ -162,38 +157,19 @@ async function loadRoster() {
   rows.clear();
   for (const student of students) rows.set(student.id, studentRow(student));
   renderRoster({ refreshGroups: true });
-  loginPanel.hidden = true;
   roster.hidden = false;
 }
-
-loginForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const button = loginForm.querySelector('button');
-  button.disabled = true;
-  showMessage('');
-  try {
-    const data = Object.fromEntries(new FormData(loginForm));
-    const { access_token } = await api('/auth/admin-login', {
-      method: 'POST', data, authenticate: false,
-    });
-    sessionStorage.setItem(tokenKey, access_token);
-    loginForm.reset();
-    await loadRoster();
-  } catch (error) {
-    showLogin(error.status === 401 ? 'Неправильний логін або пароль.' : 'Не вдалося увійти.', true);
-  } finally {
-    button.disabled = false;
-  }
-});
 
 groupFilter.addEventListener('change', () => renderRoster());
 surnameOrder.addEventListener('change', () => renderRoster());
 
-document.querySelector('#admin-logout').addEventListener('click', () => showLogin());
+document.querySelector('#admin-logout').addEventListener('click', goToLogin);
 
-if (sessionStorage.getItem(tokenKey)) {
+if (sessionStorage.getItem(ADMIN_TOKEN_KEY)) {
   loadRoster().catch((error) => {
     if (error.status === 401) reportError(error);
-    else showLogin('Не вдалося завантажити список студентів.', true);
+    else showMessage('Не вдалося завантажити список студентів. Оновіть сторінку.', true);
   });
+} else {
+  goToLogin();
 }

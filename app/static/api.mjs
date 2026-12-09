@@ -16,6 +16,22 @@ export class ApiError extends Error {
   }
 }
 
+export const ADMIN_TOKEN_KEY = 'studenttrack.adminToken';
+
+export function startSession({ access_token, role }) {
+  if (!access_token || !['admin', 'student'].includes(role)) {
+    throw new Error('Invalid login response');
+  }
+  clearToken();
+  sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+  if (role === 'admin') {
+    sessionStorage.setItem(ADMIN_TOKEN_KEY, access_token);
+    return '/admin';
+  }
+  setToken(access_token);
+  return '/';
+}
+
 export function setToken(token) {
   sessionStorage.setItem('studenttrack.token', token);
 }
