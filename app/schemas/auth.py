@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints
 from app.schemas.resources import Name, RequestModel, ReadModel
@@ -28,3 +28,7 @@ class AccountRead(ReadModel):
 class TokenResponse(ReadModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class LoginResponse(TokenResponse):
+    role: Literal["student", "admin"]

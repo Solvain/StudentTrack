@@ -1,4 +1,4 @@
-import { request, setToken, ApiError } from './api.mjs';
+import { request, startSession, ApiError } from './api.mjs';
 
 for (const id of ['login-form', 'register-form']) {
   const form = document.getElementById(id);
@@ -14,15 +14,16 @@ for (const id of ['login-form', 'register-form']) {
       const result = await request('/auth/login', {
         method: 'POST', data: { username: data.username, password: data.password },
       });
-      setToken(result.access_token);
-      window.location.replace('/');
+      window.location.replace(startSession(result));
     } catch (error) {
       errorBox.textContent = error instanceof ApiError && error.status === 401
         ? 'Неправильний логін або пароль.'
         : error instanceof ApiError && error.status === 403
           ? 'Обліковий запис відрахованого студента недоступний.'
         : error instanceof ApiError && error.status === 409
-          ? 'Цей логін уже зайнятий.'
+          ? error.detail === 'Ambiguous account credentials'
+            ? 'Не вдалося визначити обліковий запис. Зверніться до адміністратора.'
+            : 'Цей логін уже зайнятий.'
           : 'Перевірте дані або спробуйте пізніше.';
     } finally { button.disabled = false; }
   });

@@ -227,3 +227,22 @@ def test_legacy_academic_data_is_available_only_after_claim(migrated_engine, cli
     progress = client.get("/api/scholarship/progress", params={"semester_id": semester_id}, headers=headers)
     assert progress.json()["target_average"] == 4.5
     assert client.get(f"/api/semesters/{semester_id}").status_code == 404
+
+def test_group_migration_leaves_existing_students_and_grades_intact(isolated_engine):
+    with isolated_engine.begin() as connection:
+        config = Config(str(PROJECT_ROOT / "alembic.ini"))
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0003_administration")
+        student_id, semester_id, subject_id = insert_subject(connection, 5)
+        insert_grade(connection, subject_id, semester_id, 5, 4)
+        command.upgrade(config, "head")
+
+        student = connection.execute(
+            text("SELECT display_name, group_name FROM students WHERE id=:id"), {"id": student_id}
+        ).one()
+        assert tuple(student) == ("Jamie", None)
+        assert connection.execute(text("SELECT value FROM grades")).scalar_one() == 4
+
+        command.downgrade(config, "0003_administration")
+        assert "group_name" not in {column["name"] for column in inspect(connection).get_columns("students")}
+        assert connection.execute(text("SELECT count(*) FROM students")).scalar_one() == 1

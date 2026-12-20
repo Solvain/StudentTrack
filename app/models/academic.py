@@ -43,6 +43,7 @@ class Student(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     display_name: Mapped[str] = mapped_column(String(120))
     surname: Mapped[str | None] = mapped_column(String(120))
+    group_name: Mapped[str | None] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(16), server_default="active")
     username: Mapped[str | None] = mapped_column(String(50))
     password_hash: Mapped[str | None] = mapped_column(String(255))
